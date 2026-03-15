@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oppgave-Skaperen - Web App</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Plus Jakarta Sans (Nesten identisk med Google Sans som fallback) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for Ikoner -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- KaTeX for Matematikk-rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <!-- Canvas Confetti for "After Effects" Partikler -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488', 
+                            700: '#0f766e',
+                            800: '#115e59',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Google Sans implementasjon (bruker lokal hvis tilgjengelig, ellers Plus Jakarta Sans) */
+        .font-google-sans {
+            font-family: 'Google Sans', 'Product Sans', 'Plus Jakarta Sans', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        /* Egendefinert styling for scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Animasjoner inspirert av After Effects (Myke curves, sprett og risting) */
+        
+        @keyframes float-up {
+            0% { opacity: 0; transform: translateY(15px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-float-up {
+            animation: float-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .delay-100 { animation-delay: 100ms; }
+        .delay-200 { animation-delay: 200ms; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
+            20%, 40%, 60%, 80% { transform: translateX(6px); }
+        }
+        .error-shake { 
+            animation: shake 0.6s cubic-bezier(.36,.07,.19,.97) both; 
+            border-color: #ef4444 !important; 
+            background-color: #fef2f2 !important; 
+            color: #b91c1c !important;
+        }
+
+        @keyframes success-pop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.04); }
+            60% { transform: scale(0.98); }
+            100% { transform: scale(1); }
+        }
+        .success-pop { 
+            animation: success-pop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both; 
+            border-color: #10b981 !important; 
+            background-color: #ecfdf5 !important;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2) !important;
+        }
+
+        @keyframes glow {
+            0% { box-shadow: 0 0 5px rgba(13, 148, 136, 0.2); }
+            50% { box-shadow: 0 0 20px rgba(13, 148, 136, 0.5); }
+            100% { box-shadow: 0 0 5px rgba(13, 148, 136, 0.2); }
+        }
+        .btn-glow:hover {
+            animation: glow 2s infinite;
+        }
+
+        .view-hidden { display: none !important; }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-white text-slate-800 flex antialiased">
+
+    <!-- ==========================================
+         SIDEBAR (Venstre Panel)
+         ========================================== -->
+    <aside class="w-64 bg-slate-50 border-r border-slate-200 flex-col hidden md:flex shrink-0">
+        <!-- Logo / App Navn -->
+        <div class="h-16 flex items-center px-6 border-b border-slate-200">
+            <h2 class="font-google-sans font-bold text-lg text-slate-800 flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white shadow-sm">
+                    <i class="fa-solid fa-graduation-cap text-sm"></i>
+                </div>
+                OppgaveSkaperen
+            </h2>
+        </div>
+
+        <!-- Ny Oppgave Knapp -->
+        <div class="p-4">
+            <button onclick="switchView('start-view')" class="w-full flex items-center gap-3 bg-white border border-slate-200 shadow-sm rounded-xl p-3 text-sm font-medium text-slate-700 hover:bg-slate-100 transition-all active:scale-[0.98]">
+                <div class="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                </div>
+                Ny arbeidsøkt
+            </button>
+        </div>
+
+        <!-- Historikk -->
+        <div class="flex-1 overflow-y-auto px-4 py-2 space-y-1">
+            <div class="text-xs font-bold text-slate-400 mb-3 mt-2 uppercase tracking-wider px-2">Siste oppgaver</div>
+            
+            <button onclick="switchView('task-view')" class="w-full text-left block p-2.5 rounded-lg bg-slate-200/50 text-sm font-medium text-slate-800 truncate transition-colors">
+                <i class="fa-solid fa-calculator w-5 text-center text-slate-500 mr-1"></i> Vektorregning 1P
+            </button>
+            <a href="#" class="block p-2.5 rounded-lg hover:bg-slate-200/50 text-sm text-slate-600 truncate transition-colors">
+                <i class="fa-regular fa-message w-5 text-center text-slate-400 mr-1"></i> Derivasjon og funksjoner
+            </a>
+            <a href="#" class="block p-2.5 rounded-lg hover:bg-slate-200/50 text-sm text-slate-600 truncate transition-colors">
+                <i class="fa-regular fa-message w-5 text-center text-slate-400 mr-1"></i> Nynorsk grammatikk test
+            </a>
+            <a href="#" class="block p-2.5 rounded-lg hover:bg-slate-200/50 text-sm text-slate-600 truncate transition-colors">
+                <i class="fa-regular fa-message w-5 text-center text-slate-400 mr-1"></i> Historie - 2. Verdenskrig
+            </a>
+        </div>
+
+        <!-- Brukerprofil (Bunn) -->
+        <div class="p-4 border-t border-slate-200">
+            <button class="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-200/50 transition-colors text-left">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-primary-500 to-indigo-500 text-white flex items-center justify-center font-bold shadow-sm">
+                    Y
+                </div>
+                <div class="flex-1 overflow-hidden">
+                    <div class="text-sm font-bold text-slate-800 truncate">Yassen</div>
+                    <div class="text-xs text-slate-500 truncate">Pro-bruker</div>
+                </div>
+                <i class="fa-solid fa-ellipsis text-slate-400"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ==========================================
+         HOVEDOMRÅDE (Main Content)
+         ========================================== -->
+    <main class="flex-1 flex flex-col h-full relative bg-white overflow-hidden">
+        
+        <!-- Mobil Header (Vises kun på mobil) -->
+        <header class="md:hidden h-14 border-b border-slate-200 flex items-center justify-between px-4 bg-white">
+            <button class="text-slate-500 hover:text-slate-800"><i class="fa-solid fa-bars text-lg"></i></button>
+            <div class="font-google-sans font-bold text-slate-800">OppgaveSkaperen</div>
+            <div class="w-8 h-8 rounded-full bg-primary-500 text-white flex items-center justify-center font-bold text-sm">Y</div>
+        </header>
+
+        <!-- Container for skiftende views -->
+        <div class="flex-1 overflow-y-auto w-full relative">
+            
+            <!-- ==========================================
+                 VIEW 1: START-SKJERM
+                 ========================================== -->
+            <div id="start-view" class="max-w-4xl mx-auto w-full h-full flex flex-col justify-center px-6 py-12 animate-float-up">
+                
+                <div class="mb-10 text-center md:text-left">
+                    <h1 class="font-google-sans text-5xl md:text-6xl font-bold text-slate-800 mb-4 tracking-tight">
+                        Hei, <span class="text-primary-600">Yassen</span>
+                    </h1>
+                    <h2 class="text-xl md:text-2xl font-medium text-slate-500">Klar for å lære noe nytt i dag?</h2>
+                </div>
+
+                <!-- Input / Prompt Boks -->
+                <div class="relative bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] border border-slate-200 focus-within:border-primary-400 focus-within:shadow-[0_8px_40px_rgba(13,148,136,0.15)] transition-all duration-300 overflow-hidden group mb-8">
+                    <textarea 
+                        class="w-full min-h-[160px] p-6 pb-20 bg-transparent resize-none outline-none text-slate-800 placeholder-slate-400 text-lg"
+                        placeholder="Hva vil du øve på? (f.eks. 'Lag en quiz om vektorregning' eller 'Test meg i spansk verb')..."
+                    ></textarea>
+                    
+                    <!-- Handlingsknapper inni input-boksen (nederst) -->
+                    <div class="absolute bottom-4 left-4 right-4 flex justify-between items-center pt-2">
+                        <div class="flex gap-2">
+                            <button class="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors tooltip" title="Legg ved fil">
+                                <i class="fa-solid fa-paperclip"></i>
+                            </button>
+                            <button class="px-4 h-10 rounded-full bg-slate-50 border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-100 transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-image text-primary-500"></i> Bilde
+                            </button>
+                        </div>
+                        
+                        <button onclick="switchView('task-view')" class="bg-slate-800 hover:bg-black text-white px-6 h-10 rounded-full flex items-center justify-center gap-2 font-medium transition-all transform hover:scale-105 active:scale-95 shadow-md">
+                            Generer <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Innstillinger (Piller) -->
+                <div class="flex flex-wrap gap-3 justify-center md:justify-start opacity-0 animate-float-up delay-100">
+                    <div class="relative">
+                        <select class="appearance-none bg-white border border-slate-200 hover:border-slate-300 text-slate-600 font-medium py-2.5 pl-5 pr-10 rounded-full text-sm shadow-sm transition-all cursor-pointer outline-none focus:ring-2 focus:ring-primary-100">
+                            <option>20 Oppgaver</option>
+                            <option>10 Oppgaver</option>
+                            <option>30 Oppgaver</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                    </div>
+
+                    <div class="relative">
+                        <select class="appearance-none bg-white border border-slate-200 hover:border-slate-300 text-slate-600 font-medium py-2.5 pl-5 pr-10 rounded-full text-sm shadow-sm transition-all cursor-pointer outline-none focus:ring-2 focus:ring-primary-100">
+                            <option>Medium Vanskelighetsgrad</option>
+                            <option>Lett Vanskelighetsgrad</option>
+                            <option>Vanskelig Vanskelighetsgrad</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                    </div>
+
+                    <div class="relative">
+                        <select class="appearance-none bg-white border border-slate-200 hover:border-slate-300 text-slate-600 font-medium py-2.5 pl-5 pr-10 rounded-full text-sm shadow-sm transition-all cursor-pointer outline-none focus:ring-2 focus:ring-primary-100">
+                            <option>Skriv svaret selv</option>
+                            <option>Flervalg (A, B, C)</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- ==========================================
+                 VIEW 2: OPPGAVE-SKJERM
+                 ========================================== -->
+            <div id="task-view" class="w-full min-h-full flex flex-col view-hidden bg-slate-50/50">
+                
+                <!-- Topplinje for oppgaven -->
+                <div class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
+                    <!-- Fremdrift og Header -->
+                    <div class="max-w-5xl mx-auto px-6 py-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <button onclick="switchView('start-view')" class="text-slate-400 hover:text-slate-800 transition-colors flex items-center gap-2 text-sm font-medium">
+                                <i class="fa-solid fa-arrow-left"></i> Tilbake
+                            </button>
+                            <div class="font-google-sans font-bold text-slate-800 flex items-center gap-2">
+                                <span class="bg-primary-100 text-primary-700 px-2 py-0.5 rounded text-xs">Vektorregning</span>
+                            </div>
+                            <div class="text-sm font-bold text-slate-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-star text-yellow-400"></i> <span id="score-text">2 Poeng</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Progress Bar -->
+                        <div class="flex items-center gap-4">
+                            <span class="text-xs font-bold text-slate-400 w-12">2 / 20</span>
+                            <div class="h-2 flex-1 bg-slate-100 rounded-full overflow-hidden inset-shadow">
+                                <div class="h-full bg-gradient-to-r from-primary-400 to-primary-600 w-[10%] rounded-full relative transition-all duration-1000 ease-out">
+                                    <div class="absolute inset-0 bg-white/30 w-full animate-pulse"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Oppgave Innhold -->
+                <div class="flex-1 flex flex-col items-center p-6 py-12">
+                    <div class="max-w-5xl w-full flex gap-8">
+                        
+                        <!-- Venstre kolonne: Selve oppgavekortet -->
+                        <div class="flex-1">
+                            <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-slate-100 overflow-hidden mb-6 animate-float-up">
+                                
+                                <!-- Topp av kortet -->
+                                <div class="px-8 pt-8 pb-4 flex justify-between items-center border-b border-slate-50">
+                                    <h3 class="font-google-sans text-xl font-bold text-slate-800">Spørsmål 2</h3>
+                                    <div class="flex items-center gap-1">
+                                        <button class="w-8 h-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors flex items-center justify-center tooltip" title="Rapporter feil">
+                                            <i class="fa-regular fa-flag text-sm"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Oppgavetekst -->
+                                <div class="px-8 py-6">
+                                    <div class="bg-slate-50/80 rounded-2xl p-6 text-slate-700 text-lg leading-relaxed border border-slate-100">
+                                        Gitt vektoren \(\vec{v} = [3, 4]\). <br><br>
+                                        Hva er lengden av vektoren \(|\vec{v}|\) ?
+                                    </div>
+
+                                    <!-- Input og validering -->
+                                    <div class="mt-8 relative">
+                                        <label class="block text-sm font-bold text-slate-500 mb-2 ml-1">Ditt svar:</label>
+                                        <div class="flex gap-3">
+                                            <input 
+                                                type="text" 
+                                                id="answer-input"
+                                                placeholder="Skriv inn tallet her..." 
+                                                class="flex-1 bg-white border-2 border-slate-200 rounded-2xl py-4 px-5 text-slate-800 font-bold text-lg placeholder-slate-300 outline-none focus:border-primary-500 focus:shadow-[0_0_0_4px_rgba(13,148,136,0.1)] transition-all duration-300"
+                                                onkeydown="if(event.key === 'Enter') sjekkSvar()"
+                                            >
+                                        </div>
+                                        
+                                        <!-- Tilbakemeldings-tekst (skjult som standard) -->
+                                        <div id="feedback-msg" class="mt-3 ml-2 text-sm min-h-[20px]"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Bunn av kortet med hovedknapp -->
+                                <div class="px-8 pb-8 pt-2">
+                                    <button id="check-btn" onclick="sjekkSvar()" class="w-full bg-slate-800 hover:bg-black text-white font-bold py-4 rounded-2xl shadow-lg shadow-slate-800/20 transition-all duration-300 transform active:scale-[0.98] text-lg flex items-center justify-center gap-2 btn-glow">
+                                        Sjekk svar
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Hjelpeverktøy under kortet -->
+                            <div class="flex justify-center gap-4 animate-float-up delay-100 opacity-0">
+                                <button onclick="toggleTips()" class="px-5 py-2.5 rounded-full bg-white border border-slate-200 shadow-sm hover:border-amber-300 hover:bg-amber-50 text-slate-600 font-medium transition-all flex items-center gap-2 group text-sm">
+                                    <i class="fa-regular fa-lightbulb text-amber-500 group-hover:scale-110 transition-transform"></i> Trenger du et hint?
+                                </button>
+                                <button class="px-5 py-2.5 rounded-full bg-white border border-slate-200 shadow-sm hover:border-slate-300 hover:bg-slate-50 text-slate-600 font-medium transition-all flex items-center gap-2 text-sm">
+                                    <i class="fa-solid fa-forward-step text-slate-400"></i> Hopp over
+                                </button>
+                            </div>
+
+                            <!-- Tips boks (Skjult inntil klikk) -->
+                            <div id="tips-box" class="hidden mt-6 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 shadow-sm relative overflow-hidden">
+                                <div class="absolute -right-4 -top-4 text-amber-500/10">
+                                    <i class="fa-solid fa-lightbulb text-8xl"></i>
+                                </div>
+                                <div class="relative z-10 flex gap-4">
+                                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-bolt"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-bold text-amber-900 mb-1">Hint</h4>
+                                        <p class="text-amber-800/80 font-medium">For å finne lengden av en vektor \([x, y]\), kan du bruke formelen fra Pythagoras: \(|\vec{v}| = \sqrt{x^2 + y^2}\).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Høyre kolonne: Visualisering -->
+                        <div class="w-80 hidden lg:block">
+                            <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-slate-100 p-6 sticky top-24 animate-float-up">
+                                <h3 class="font-google-sans text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                    <i class="fa-solid fa-chart-line text-primary-500"></i>
+                                    Visualisering
+                                </h3>
+                                <div class="relative aspect-square bg-slate-50 rounded-2xl border border-slate-200 p-4">
+                                    <!-- Koordinatsystem -->
+                                    <svg viewBox="0 0 200 200" class="w-full h-full">
+                                        <!-- Akser -->
+                                        <line x1="20" y1="180" x2="180" y2="180" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+                                        <line x1="20" y1="180" x2="20" y2="20" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+                                        
+                                        <!-- Piler på aksene -->
+                                        <polygon points="178,178 180,180 178,182" fill="#64748b"/>
+                                        <polygon points="22,22 20,20 18,22" fill="#64748b"/>
+                                        
+                                        <!-- Skala-markeringer -->
+                                        <line x1="20" y1="140" x2="16" y2="140" stroke="#94a3b8" stroke-width="1"/>
+                                        <line x1="20" y1="100" x2="16" y2="100" stroke="#94a3b8" stroke-width="1"/>
+                                        <line x1="20" y1="60" x2="16" y2="60" stroke="#94a3b8" stroke-width="1"/>
+                                        <line x1="60" y1="180" x2="60" y2="176" stroke="#94a3b8" stroke-width="1"/>
+                                        <line x1="100" y1="180" x2="100" y2="176" stroke="#94a3b8" stroke-width="1"/>
+                                        <line x1="140" y1="180" x2="140" y2="176" stroke="#94a3b8" stroke-width="1"/>
+                                        
+                                        <!-- Vektor [3,4] -->
+                                        <!-- x-komponent (3 enheter = 48px) -->
+                                        <line x1="20" y1="180" x2="68" y2="180" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4"/>
+                                        <!-- y-komponent (4 enheter = 64px) -->
+                                        <line x1="20" y1="180" x2="20" y2="116" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4"/>
+                                        
+                                        <!-- Selve vektoren -->
+                                        <defs>
+                                            <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+                                                <polygon points="0 0, 10 5, 0 10" fill="#0d9488"/>
+                                            </marker>
+                                        </defs>
+                                        <line x1="20" y1="180" x2="68" y2="116" stroke="#0d9488" stroke-width="3" marker-end="url(#arrowhead)"/>
+                                        
+                                        <!-- Punkt for endepunkt -->
+                                        <circle cx="68" cy="116" r="4" fill="#0d9488" stroke="white" stroke-width="2"/>
+                                        
+                                        <!-- Tekst for koordinater -->
+                                        <text x="75" y="100" class="text-xs fill-primary-600 font-bold">(3, 4)</text>
+                                        <text x="40" y="160" class="text-xs fill-slate-400">3</text>
+                                        <text x="5" y="130" class="text-xs fill-slate-400">4</text>
+                                        
+                                        <!-- Lengdemarkering -->
+                                        <path d="M 50 150 Q 55 140, 68 116" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
+                                        <text x="60" y="140" class="text-xs fill-amber-600 font-bold" transform="rotate(-10 60 140)">|v| = 5</text>
+                                    </svg>
+                                    
+                                    <!-- Forklaring -->
+                                    <div class="mt-4 text-xs text-slate-600 space-y-1">
+                                        <div class="flex items-center gap-2">
+                                            <div class="w-3 h-3 bg-primary-600 rounded-full"></div>
+                                            <span>Vektor \(\vec{v} = [3, 4]\)</span>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <div class="w-3 h-3 border-2 border-amber-500 border-dashed rounded-full"></div>
+                                            <span>Lengde \(|\vec{v}| = \sqrt{3^2 + 4^2} = 5\)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- JavaScript for Logikk og Animasjoner -->
+    <script>
+        // Render LaTeX når siden lastes
+        document.addEventListener("DOMContentLoaded", function() {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: "\\(", right: "\\)", display: false},
+                    {left: "\\[", right: "\\]", display: true}
+                ]
+            });
+        });
+
+        // Bytte mellom visninger
+        function switchView(viewId) {
+            document.getElementById('start-view').classList.add('view-hidden');
+            document.getElementById('task-view').classList.add('view-hidden');
+            
+            const targetView = document.getElementById(viewId);
+            targetView.classList.remove('view-hidden');
+            
+            // Trigger reflow for animasjon
+            targetView.classList.remove('animate-float-up');
+            void targetView.offsetWidth;
+            targetView.classList.add('animate-float-up');
+
+            if(viewId === 'task-view') {
+                setTimeout(() => {
+                    document.getElementById('answer-input').focus();
+                    renderMathInElement(document.getElementById('task-view'), {
+                        delimiters: [
+                            {left: "\\(", right: "\\)", display: false},
+                            {left: "\\[", right: "\\]", display: true}
+                        ]
+                    });
+                }, 100);
+            }
+        }
+
+        function toggleTips() {
+            const tipsBox = document.getElementById('tips-box');
+            if(tipsBox.classList.contains('hidden')) {
+                tipsBox.classList.remove('hidden');
+                tipsBox.classList.add('animate-float-up');
+            } else {
+                tipsBox.classList.add('hidden');
+            }
+        }
+
+        // Avansert validering med "After Effects" animasjoner
+        let points = 2;
+
+        function sjekkSvar() {
+            const input = document.getElementById('answer-input');
+            const btn = document.getElementById('check-btn');
+            const feedback = document.getElementById('feedback-msg');
+            const val = input.value.trim();
+
+            // Nullstill klasser (fjerner tidligere animasjoner)
+            input.classList.remove('error-shake', 'success-pop');
+            btn.classList.remove('bg-red-500', 'hover:bg-red-600', 'bg-emerald-500', 'hover:bg-emerald-600', 'bg-slate-800', 'hover:bg-black');
+            
+            // Tving nettleseren til å oppdatere DOM før vi legger til klasser på nytt (reflow)
+            void input.offsetWidth;
+
+            if (val === '5') {
+                // Suksess-tilstand
+                input.classList.add('success-pop');
+                
+                btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+                btn.innerHTML = '<i class="fa-solid fa-check-circle text-xl"></i> Helt Riktig!';
+                
+                feedback.innerHTML = '<span class="text-emerald-600 font-bold flex items-center gap-1 animate-float-up"><i class="fa-solid fa-sparkles text-yellow-500"></i> Nydelig jobba! +1 Poeng</span>';
+                
+                // Oppdater poengsum
+                points++;
+                document.getElementById('score-text').innerText = points + ' Poeng';
+
+                // Confetti Partikkel Animasjon (Canvas Confetti API)
+                var duration = 3 * 1000;
+                var animationEnd = Date.now() + duration;
+                var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+                function randomInRange(min, max) {
+                    return Math.random() * (max - min) + min;
+                }
+
+                var interval = setInterval(function() {
+                    var timeLeft = animationEnd - Date.now();
+
+                    if (timeLeft <= 0) {
+                        return clearInterval(interval);
+                    }
+
+                    var particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                }, 250);
+
+                // Bytt til "Neste oppgave" knapp etter kort tid
+                setTimeout(() => {
+                    btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                    btn.classList.add('bg-slate-800', 'hover:bg-black');
+                    btn.innerHTML = 'Neste oppgave <i class="fa-solid fa-arrow-right"></i>';
+                    btn.onclick = () => {
+                        input.value = '';
+                        input.classList.remove('success-pop');
+                        feedback.innerHTML = '';
+                        btn.innerHTML = 'Sjekk svar';
+                        btn.onclick = sjekkSvar;
+                        document.getElementById('tips-box').classList.add('hidden');
+                    };
+                }, 2500);
+
+            } else {
+                // Feil-tilstand
+                if(val === '') {
+                    feedback.innerHTML = '<span class="text-slate-500 font-medium animate-float-up">Du må skrive inn et svar.</span>';
+                    return;
+                }
+
+                input.classList.add('error-shake');
+                
+                btn.classList.add('bg-red-500', 'hover:bg-red-600');
+                btn.innerHTML = '<i class="fa-solid fa-xmark text-xl"></i> Det var ikke helt riktig';
+                
+                feedback.innerHTML = '<span class="text-red-500 font-bold animate-float-up">Oi, prøv en gang til! Sjekk utregningen.</span>';
+                
+                // Tilbakestill knapp etter 2 sekunder
+                setTimeout(() => {
+                    btn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    btn.classList.add('bg-slate-800', 'hover:bg-black');
+                    btn.innerHTML = 'Sjekk svar';
+                }, 2000);
+            }
+        }
+    </script>
+</body>
+</html>
